@@ -188,6 +188,9 @@ private struct LogView: NSViewRepresentable {
 }
 
 private struct BuilderView: View {
+    private static let icon = Bundle.main.url(forResource: "BuilderIcon", withExtension: "icns")
+        .flatMap { NSImage(contentsOf: $0) }
+
     @ObservedObject var model: Builder
     @State private var advanced = false
 
@@ -201,17 +204,14 @@ private struct BuilderView: View {
 
     private var sidebar: some View {
         VStack(spacing: 17) {
-            Image(systemName: NSImage(systemSymbolName: "water.waves", accessibilityDescription: nil) == nil ?
-                  "drop.fill" : "water.waves")
-                .font(.system(size: 36, weight: .medium))
-                .foregroundColor(.white)
-                .frame(width: 68, height: 68)
-                .background(LinearGradient(gradient: Gradient(colors: [
-                    Color(red: 0.14, green: 0.72, blue: 0.74),
-                    Color(red: 0.06, green: 0.36, blue: 0.48)
-                ]), startPoint: .topLeading, endPoint: .bottomTrailing))
-                .cornerRadius(16)
-                .accessibilityHidden(true)
+            if let icon = Self.icon {
+                Image(nsImage: icon)
+                    .resizable()
+                    .interpolation(.high)
+                    .frame(width: 84, height: 84)
+                    .frame(width: 68, height: 68)
+                    .accessibilityHidden(true)
+            }
             Text("mRaft").font(.system(size: 23, weight: .semibold))
             Spacer()
         }

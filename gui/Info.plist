@@ -4,11 +4,12 @@
 <dict>
     <key>CFBundleDevelopmentRegion</key><string>ru</string>
     <key>CFBundleExecutable</key><string>mRaftBuilder</string>
+    <key>CFBundleIconFile</key><string>BuilderIcon.icns</string>
     <key>CFBundleIdentifier</key><string>org.mraft.builder</string>
     <key>CFBundleName</key><string>mRaft Builder</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>0.2.0</string>
-    <key>CFBundleVersion</key><string>2</string>
+    <key>CFBundleShortVersionString</key><string>0.2.1</string>
+    <key>CFBundleVersion</key><string>3</string>
     <key>LSMinimumSystemVersion</key><string>11.0</string>
     <key>NSHighResolutionCapable</key><true/>
 </dict>

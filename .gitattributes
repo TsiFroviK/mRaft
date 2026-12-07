@@ -3,3 +3,4 @@
 *.sha256 text eol=lf
 *.txt text eol=lf
 *.png binary
+*.icns binary
