@@ -26,6 +26,7 @@ contents="$work/mRaft Builder.app/Contents"
 recipe="$contents/Resources/Recipe"
 mkdir -p "$contents/MacOS" "$recipe"
 cp "$root/gui/Info.plist" "$contents/Info.plist"
+cp "$root/LICENSE" "$contents/Resources/LICENSE"
 cp "$root/build.sh" "$recipe/build.sh"
 chmod 755 "$recipe/build.sh"
 mkdir -p "$recipe/tools"
@@ -34,7 +35,8 @@ mkdir -p "$recipe/tools"
 sdk=$(/usr/bin/xcrun --sdk macosx --show-sdk-path)
 for cpu in arm64 x86_64; do
     /usr/bin/xcrun swiftc -O -swift-version 5 -sdk "$sdk" -target "$cpu-apple-macosx11.0" \
-        "$root/gui/Builder.swift" -o "$work/builder-$cpu"
+        "$root/gui/Builder.swift" "$root/gui/UpdateRelease.swift" "$root/gui/UpdateInstall.swift" \
+        -o "$work/builder-$cpu"
 done
 /usr/bin/lipo -create "$work/builder-arm64" "$work/builder-x86_64" -output "$contents/MacOS/mRaftBuilder"
 /usr/bin/codesign --force --sign - "$work/mRaft Builder.app"

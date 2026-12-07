@@ -8,10 +8,11 @@ mRaft builds a native macOS version of Raft for Apple silicon or Intel from your
 
 ## Performance
 
-The owner of a **2020 MacBook Air M1** compared Windows Raft running in CrossOver with DXMT against the native arm64 port running on Metal. Both runs loaded the same saved world, `fdsgfsdg`. The table shows the FPS ranges the tester observed.
+The owner of a **2020 MacBook Air M1** compared Windows Raft running in CrossOver with DXMT against the native arm64 port running on Metal. The table shows the FPS ranges the tester observed.
 
 | Recorded resolution | CrossOver + DXMT (FPS) | Native mRaft (FPS) |
 | --- | ---: | ---: |
+| 2880 × 1800 | — | 31–33.5 |
 | 2560 × 1600 | 21–25 | 42.5–43 |
 | 1680 × 1050 | 35–36 | — |
 | 1650 × 1050 | — | 70–72.5 |
@@ -19,7 +20,7 @@ The owner of a **2020 MacBook Air M1** compared Windows Raft running in CrossOve
 | 1280 × 800 | 44–45.5 | 86–90 |
 | 1152 × 720 | 47–49.5 | 100–110 |
 
-The resolutions are transcribed from the test notes. The two 1050-line readings list different widths. In one native capture, the game menu showed 1280 × 800 while the Metal HUD reported a 2880 × 1800 drawable. The pixel workload of each run is therefore uncertain.
+The resolutions are transcribed from the test notes. The two 1050-line readings list different widths.
 
 <details>
 <summary>Graphics settings</summary>
@@ -46,10 +47,30 @@ The resolutions are transcribed from the test notes. The two 1050-line readings 
 
 - **A Mac with Apple's Command Line Tools.** The builder opens Apple's installer if the tools are missing. You can also run `xcode-select --install` yourself. Once the installation finishes, run the builder again.
 - **Steam with Raft in your library.** Open Raft's library page once on the Mac so Steam downloads its metadata.
-- **The complete Windows game folder**, including `Raft.exe`, `UnityPlayer.dll` and `Raft_Data`. On the Windows PC, select Raft in Steam and choose **Manage → Browse local files**. Copy that entire folder to a drive accessible from the Mac. The builder verifies the files against checksums for the supported Steam build.
+- **The complete Windows game folder**, including `Raft.exe`, `UnityPlayer.dll` and `Raft_Data`. The builder verifies the files against checksums for the supported Steam build. [Get the Windows game files on a Mac](#get-the-windows-game-files-on-a-mac)
 - **FMOD for Unity 2.02.15.** Sign in to FMOD, choose **FMOD for Unity → Older → 2.02.15 (Unity Verified)** and download the Windows/Mac/Linux/Mobile/HTML5 package. Both builders find `fmodstudio20215.unitypackage` automatically if you put it in your Mac's Downloads folder. [FMOD downloads](https://www.fmod.com/download)
 
 The builder downloads the matching Unity Mac Mono support module and Mono assemblies, Steamworks.NET, PlayFab Party, LZ4 and the shader translation tools. It can reuse a matching local Unity installation. The `--editor` option also accepts Unity's official ARM64 editor package for this revision, from which it extracts the architecture-independent managed assemblies. [Unity 2021.3.45f2 archive](https://unity.com/releases/editor/whats-new/2021.3.45f2)
+
+## Get the Windows game files on a Mac
+
+If Raft 1.1.01, Steam build `22312909`, is already installed on a Windows PC, open **Manage → Browse local files** in its Steam library and copy the entire Raft folder to a location your Mac can read.
+
+You can also download the same Windows files in Steam on your Mac. Allow about 7.24 GiB for the depot, plus space for the build. [Raft depot and manifest on SteamDB](https://steamdb.info/depot/648801/)
+
+1. Sign in to Steam on the Mac with an account that has access to Raft. In Terminal, open Steam's Console tab.
+
+   ```sh
+   open 'steam://open/console'
+   ```
+
+2. Enter this command in the **Steam Console**. It selects the Windows depot and the manifest required by mRaft.
+
+   ```text
+   download_depot 648800 648801 4830832075480360897
+   ```
+
+3. Wait for **Depot download complete**. Steam prints the full path, typically ending in `steamapps/content/app_648800/depot_648801`. Select the folder containing `Raft.exe` in mRaft Builder or pass that path to `build.sh --source`.
 
 ## Graphical builder
 
@@ -58,6 +79,8 @@ The builder downloads the matching Unity Mac Mono support module and Mono assemb
 3. Click **Build** (**Собрать**). The window shows live output from the same shell script used by the command-line builder. When the build finishes, open Raft in your Steam library and click **Play**.
 
 To compile the graphical builder from this repository, run `sh build-gui.sh` on macOS. It creates `dist/mRaft Builder.app` with a universal executable for Apple silicon and Intel. The app bundles the build script and its tools.
+
+The installed builder checks GitHub Releases when it opens. You can also choose **mRaft Builder → Проверить обновления…**. Choose **Обновить** to install and reopen the builder, **Позже** to defer, or **Не напоминать** to skip this version. The updater verifies the downloaded DMG against the release's SHA-256 digest and checks the app before replacing the installed copy. Install the builder into a writable Applications folder before updating.
 
 The release uses an ad-hoc signature. If Gatekeeper asks you to approve the builder, you can approve that app in **System Settings → Privacy & Security**. [Apple's instructions](https://support.apple.com/en-us/102445)
 
@@ -82,6 +105,8 @@ Pass the folder that contains `steamapps` to `--library`. To build a standalone 
 The builder stages the new app on the destination volume, verifies its architecture and code signature, and moves the finished app into place. For a second build, choose a new destination or move the existing `Raft.app` first. The builder removes its temporary files and downloaded dependencies when it exits.
 
 For unattended builds, set `FMOD_UNITY_PACKAGE` to the path of your downloaded package. You can also set `FMOD_DOWNLOAD_URL` to a temporary package URL obtained after signing in to FMOD. The builder verifies the download against the original package's SHA-256 checksum.
+
+To package a release of the graphical builder, update its version in `gui/Info.plist` and run `sh build-dmg.sh vX.Y.Z` from a fresh checkout. Publish `dist/mRaft-Builder-universal.dmg` under the matching stable release tag so installed builders can find it.
 
 ## Steam integration
 

@@ -27,9 +27,11 @@ private final class Builder: ObservableObject {
     @Published var fmod: String
     @Published var architecture = Architecture.host
     @Published private(set) var running = false
+    @Published private(set) var installingUpdate = false
+    @Published private(set) var updateStatus: String?
     @Published private(set) var log = ""
     @Published private(set) var outcome: String?
-    var didChangeRunning: ((Bool) -> Void)?
+    var didChangeBusy: ((Bool) -> Void)?
 
     init() {
         let last = UserDefaults.standard.string(forKey: "sourceFolder") ?? ""
@@ -52,15 +54,23 @@ private final class Builder: ObservableObject {
     }
 
     var valid: Bool { Self.hasGame(source) }
+    var busy: Bool { running || installingUpdate }
+
+    func setUpdateStatus(_ status: String?, installing: Bool = false) {
+        let wasBusy = busy
+        updateStatus = status
+        installingUpdate = installing
+        if busy != wasBusy { didChangeBusy?(busy) }
+    }
 
     func clearResult() {
-        guard !running else { return }
+        guard !busy else { return }
         outcome = nil
         log = ""
     }
 
     func choose(in window: NSWindow?, audioPackage: Bool = false) {
-        guard let window = window else { return }
+        guard !busy, let window = window else { return }
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = audioPackage
@@ -77,7 +87,7 @@ private final class Builder: ObservableObject {
     }
 
     func build() {
-        guard valid, !running else { return }
+        guard valid, !busy else { return }
         log = ""
         outcome = nil
         guard let recipe = Bundle.main.resourceURL?.appendingPathComponent("Recipe"),
@@ -112,7 +122,7 @@ private final class Builder: ObservableObject {
         UserDefaults.standard.set(path, forKey: "sourceFolder")
         UserDefaults.standard.set(fmod, forKey: "fmodPackage")
         running = true
-        didChangeRunning?(true)
+        didChangeBusy?(true)
         // Read to EOF before reporting completion so the last diagnostic stays visible.
         DispatchQueue.global(qos: .userInitiated).async {
             let handle = pipe.fileHandleForReading
@@ -135,8 +145,8 @@ private final class Builder: ObservableObject {
             let status = task.terminationStatus
             DispatchQueue.main.async {
                 self.running = false
-                self.didChangeRunning?(false)
                 self.outcome = status == 0 ? "Сборка завершена." : "Ошибка сборки (код \(status))."
+                self.didChangeBusy?(false)
             }
         }
     }
@@ -182,6 +192,7 @@ private struct BuilderView: View {
     @State private var advanced = false
 
     private var status: String {
+        if let message = model.updateStatus { return message }
         if model.running { return "Идёт сборка…" }
         if let message = model.outcome { return message }
         if model.source.isEmpty { return "Выберите папку игры." }
@@ -224,7 +235,7 @@ private struct BuilderView: View {
                         Button("Выбрать…") { model.choose(in: NSApp.keyWindow) }
                     }
                 }
-                .disabled(model.running)
+                .disabled(model.busy)
                 DisclosureGroup("Дополнительные параметры", isExpanded: $advanced) {
                     Picker("Архитектура", selection: $model.architecture) {
                         ForEach(Architecture.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -239,21 +250,23 @@ private struct BuilderView: View {
                         Button("Выбрать…") { model.choose(in: NSApp.keyWindow, audioPackage: true) }
                     }
                 }
-                .disabled(model.running)
+                .disabled(model.busy)
                 if model.running || !model.log.isEmpty {
                     LogView(text: model.log)
                         .accessibilityLabel("Журнал сборки")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else { Spacer() }
                 HStack(spacing: 8) {
-                    if model.running { ProgressView().controlSize(.small).scaleEffect(0.75) }
+                    if model.running || model.updateStatus != nil {
+                        ProgressView().controlSize(.small).scaleEffect(0.75)
+                    }
                     Text(status)
                         .font(.callout)
                         .foregroundColor(.secondary)
                     Spacer(minLength: 4)
                     Button("Собрать") { model.build() }
                         .keyboardShortcut(.defaultAction)
-                        .disabled(model.running || !model.valid)
+                        .disabled(model.busy || !model.valid)
                 }
             }
             .padding(28)
@@ -267,13 +280,21 @@ private struct BuilderView: View {
     }
 }
 
-private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemValidation {
+    private static let skippedVersion = "skippedUpdateVersion"
+    private static let releasesPage = URL(string: "https://github.com/TsiFroviK/mRaft/releases/latest")!
+
     let model = Builder()
     var window: NSWindow?
+    private var checkingUpdate = false
+    private var pendingUpdate: (current: BuilderVersion, release: BuilderRelease)?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let menu = NSMenu()
         let appMenu = NSMenu()
+        let update = appMenu.addItem(withTitle: "Проверить обновления…", action: #selector(checkForUpdatesFromMenu), keyEquivalent: "")
+        update.target = self
+        appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "Завершить mRaft", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         menu.addItem(withTitle: "mRaft", action: nil, keyEquivalent: "").submenu = appMenu
         let edit = NSMenu(title: "Правка")
@@ -296,20 +317,168 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
         w.center()
         w.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
-        model.didChangeRunning = { [weak w] busy in w?.standardWindowButton(.closeButton)?.isEnabled = !busy }
+        model.didChangeBusy = { [weak self, weak w] busy in
+            w?.standardWindowButton(.closeButton)?.isEnabled = !busy
+            if !busy { self?.offerPendingUpdate() }
+        }
         window = w
+        checkForUpdates(manual: false)
     }
 
-    func windowShouldClose(_ sender: NSWindow) -> Bool { !model.running }
+    @objc private func checkForUpdatesFromMenu() {
+        checkForUpdates(manual: true)
+    }
+
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        !checkingUpdate && !model.busy && window?.attachedSheet == nil
+    }
+
+    private func checkForUpdates(manual: Bool) {
+        guard !checkingUpdate, !model.busy else { return }
+        guard let value = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
+              let current = BuilderVersion(value) else {
+            if manual { showUpdateMessage("Не удалось проверить обновления", "Не удалось определить версию сборщика.") }
+            return
+        }
+        checkingUpdate = true
+        if manual { model.setUpdateStatus("Проверка обновлений…") }
+        BuilderRelease.fetchLatest { [weak self] result in
+            guard let self = self else { return }
+            self.checkingUpdate = false
+            if manual { self.model.setUpdateStatus(nil) }
+            switch result {
+            case .success(let release) where release.version > current:
+                if manual || UserDefaults.standard.string(forKey: Self.skippedVersion) != release.version.description {
+                    self.pendingUpdate = (current, release)
+                    self.offerPendingUpdate()
+                }
+            case .success:
+                if manual { self.showUpdateMessage("Установлена последняя версия", "mRaft Builder \(current)") }
+            case .failure(let error):
+                if manual { self.showUpdateMessage("Не удалось проверить обновления", error.localizedDescription, showReleases: true) }
+            }
+        }
+    }
+
+    private func offerPendingUpdate() {
+        guard !model.busy, let window = window, window.isVisible, window.attachedSheet == nil,
+              let update = pendingUpdate else { return }
+        pendingUpdate = nil
+        let alert = NSAlert()
+        alert.messageText = "Доступно обновление mRaft Builder"
+        alert.informativeText = "\(update.current) → \(update.release.version)\n\nСборщик установит обновление и перезапустится."
+        alert.addButton(withTitle: "Обновить")
+        alert.addButton(withTitle: "Позже").keyEquivalent = "\u{1b}"
+        alert.addButton(withTitle: "Не напоминать")
+        alert.beginSheetModal(for: window) { response in
+            switch response {
+            case .alertFirstButtonReturn:
+                self.installUpdate(update.release)
+            case .alertThirdButtonReturn:
+                UserDefaults.standard.set(update.release.version.description, forKey: Self.skippedVersion)
+            default:
+                break
+            }
+        }
+    }
+
+    private func installUpdate(_ release: BuilderRelease) {
+        guard !model.busy else { return }
+        let work = FileManager.default.temporaryDirectory
+            .appendingPathComponent("mraft-update-" + UUID().uuidString, isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(at: work, withIntermediateDirectories: false,
+                                                    attributes: [.posixPermissions: 0o700])
+        } catch {
+            showUpdateMessage("Не удалось подготовить обновление", error.localizedDescription, showReleases: true)
+            return
+        }
+
+        model.setUpdateStatus("Загрузка обновления…", installing: true)
+        let image = work.appendingPathComponent("mRaft-Builder-universal.dmg")
+        let target = Bundle.main.bundleURL
+        release.download(to: image) { result in
+            switch result {
+            case .failure(let error):
+                try? FileManager.default.removeItem(at: work)
+                self.finishFailedUpdate(error.localizedDescription)
+            case .success:
+                self.model.setUpdateStatus("Установка обновления…", installing: true)
+                DispatchQueue.global(qos: .userInitiated).async {
+                    let installation = Result {
+                        try BuilderUpdateInstaller.install(image: image, version: release.version.description, at: target)
+                    }
+                    try? FileManager.default.removeItem(at: work)
+                    DispatchQueue.main.async {
+                        switch installation {
+                        case .success(let installed): self.relaunchUpdate(installed, at: target)
+                        case .failure(let error): self.finishFailedUpdate(error.localizedDescription)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func relaunchUpdate(_ installation: BuilderUpdateInstallation, at target: URL) {
+        model.setUpdateStatus("Перезапуск сборщика…", installing: true)
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.createsNewApplicationInstance = true
+        NSWorkspace.shared.openApplication(at: target, configuration: configuration) { application, error in
+            DispatchQueue.main.async {
+                if let application = application, error == nil,
+                   application.processIdentifier != ProcessInfo.processInfo.processIdentifier {
+                    installation.commit()
+                    self.model.setUpdateStatus(nil)
+                    NSApp.terminate(self)
+                    return
+                }
+                do {
+                    try installation.rollback()
+                    self.finishFailedUpdate("Не удалось открыть новую версию. Предыдущая версия восстановлена.")
+                } catch {
+                    self.finishFailedUpdate(error.localizedDescription)
+                }
+            }
+        }
+    }
+
+    private func finishFailedUpdate(_ detail: String) {
+        model.setUpdateStatus(nil)
+        showUpdateMessage("Не удалось установить обновление", detail, showReleases: true)
+    }
+
+    private func showUpdateMessage(_ title: String, _ detail: String, showReleases: Bool = false) {
+        guard let window = window, window.isVisible else { return }
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = detail
+        alert.addButton(withTitle: "ОК")
+        if showReleases { alert.addButton(withTitle: "Открыть выпуски") }
+        alert.beginSheetModal(for: window) { response in
+            if showReleases && response == .alertSecondButtonReturn { NSWorkspace.shared.open(Self.releasesPage) }
+        }
+    }
+
+    func windowDidEndSheet(_ notification: Notification) {
+        offerPendingUpdate()
+    }
+
+    func windowShouldClose(_ sender: NSWindow) -> Bool { !model.busy }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if model.running { NSSound.beep(); return .terminateCancel }
+        if model.busy { NSSound.beep(); return .terminateCancel }
         return .terminateNow
     }
 }
 
-let app = NSApplication.shared
-private let delegate = AppDelegate()
-app.setActivationPolicy(.regular)
-app.delegate = delegate
-app.run()
+@main
+private struct MRaftBuilder {
+    static func main() {
+        let app = NSApplication.shared
+        let delegate = AppDelegate()
+        app.setActivationPolicy(.regular)
+        app.delegate = delegate
+        withExtendedLifetime(delegate) { app.run() }
+    }
+}
