@@ -1,0 +1,17 @@
+/dist/
+*.app/
+__pycache__/
+*.py[cod]
+.DS_Store
+*.unitypackage
+*.pkg
+.mraft-*/
+
+# A local Windows installation can be selected as input to the builder.
+/Raft/
+Raft_Data/
+MonoBleedingEdge/
+Raft.exe
+UnityPlayer.dll
+UnityCrashHandler64.exe
+steam_appid.txt
