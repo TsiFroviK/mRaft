@@ -2,30 +2,74 @@
 
 ![mRaft — macOS native port](assets/mraft-banner.png)
 
-mRaft собирает нативное приложение Raft для Apple silicon или Intel из локальной Windows-копии игры. Игра работает на Unity Mono с Metal. Сборщик поддерживает Steam build `22312909`, версия игры `1.1.01`, Unity `2021.3.45f2 (88f88f591b2e)`. Файлы игры, её музыка, значок и сгенерированные игровые шейдеры остаются на компьютере владельца копии.
+[Русская версия](README.ru.md) · [Download the graphical builder](https://github.com/TsiFroviK/mRaft/releases/latest/download/mRaft-Builder-universal.dmg)
 
-## Что потребуется
+mRaft builds a native macOS version of Raft for Apple silicon or Intel from your own Windows installation. The game runs on Unity Mono and renders with Metal. The builder supports **Raft 1.1.01**, Steam build `22312909`, and Unity `2021.3.45f2` (revision `88f88f591b2e`). The game files, music, icon and translated shaders stay on your computer.
 
-- Mac с инструментами командной строки Apple. При первом запуске сборщик предложит системную установку, если инструменты отсутствуют. Их также можно установить командой `xcode-select --install`.
-- Steam с доступом к Raft. Один раз откройте страницу Raft в своей библиотеке на этом Mac, чтобы Steam загрузил её метаданные.
-- Полная копия папки Windows-версии Raft, включая `Raft.exe`, `UnityPlayer.dll` и `Raft_Data`. В Steam путь открывается через «Управление → Просмотреть локальные файлы». Сборщик сверяет контрольные суммы используемой версии.
-- **FMOD for Unity 2.02.15**. Войдите в FMOD, откройте «FMOD for Unity → Older → 2.02.15 (Unity Verified)» и скачайте пакет Windows/Mac/Linux/Mobile/HTML5. Если оставить `fmodstudio20215.unitypackage` в папке «Загрузки», его найдут оба сборщика. [Загрузки FMOD](https://www.fmod.com/download)
+## Performance
 
-Сборщик сам получает модуль Unity Mac Mono, соответствующие библиотеки Mono, Steamworks.NET, PlayFab Party, LZ4 и инструменты перевода шейдеров. При наличии подходящей установки Unity он использует её. Параметр `--editor` принимает также официальный ARM64-пакет редактора этой ревизии для извлечения платформонезависимых сборок IL. [Архив Unity 2021.3.45f2](https://unity.com/releases/editor/whats-new/2021.3.45f2)
+The owner of a **2020 MacBook Air M1** compared Windows Raft running in CrossOver with DXMT against the native arm64 port running on Metal. Both runs loaded the same saved world, `fdsgfsdg`. The table shows the FPS ranges the tester observed.
 
-## Графический сборщик
+| Recorded resolution | CrossOver + DXMT (FPS) | Native mRaft (FPS) |
+| --- | ---: | ---: |
+| 2560 × 1600 | 21–25 | 42.5–43 |
+| 1680 × 1050 | 35–36 | — |
+| 1650 × 1050 | — | 70–72.5 |
+| 1440 × 900 | 39–41 | 77–83 |
+| 1280 × 800 | 44–45.5 | 86–90 |
+| 1152 × 720 | 47–49.5 | 100–110 |
 
-Распакуйте `mRaft-Builder-universal.zip`, откройте **mRaft Builder.app**, выберите папку с `Raft.exe` и нажмите **Собрать**. Архитектура выбирается по процессору Mac. Путь к FMOD и архитектуру можно изменить в дополнительных параметрах. Журнал в окне показывает вывод того же скрипта, который доступен из терминала.
+The resolutions are transcribed from the test notes. The two 1050-line readings list different widths. In one native capture, the game menu showed 1280 × 800 while the Metal HUD reported a 2880 × 1800 drawable. The pixel workload of each run is therefore uncertain.
 
-Чтобы собрать сам графический сборщик из этого репозитория, выполните `sh build-gui.sh`. Приложение появится в `dist/mRaft Builder.app`. Его исполняемый файл содержит оба среза, а в ресурсах находится рецепт сборки.
+<details>
+<summary>Graphics settings</summary>
 
-## Терминал
+| Setting | Value |
+| --- | --- |
+| Fullscreen mode selected in the menu | Exclusive fullscreen |
+| Resolution | Varied by row |
+| Overall, water and texture quality | Good |
+| Shadow type | Soft |
+| Shadow quality | Fast |
+| Shadow cascades | 4 |
+| Shadow distance | 100 |
+| Real-time reflections | Good |
+| VSync | Off |
+| Anti-aliasing | On |
+| Ambient occlusion | On |
+| Frame rate limit | 144 FPS |
+| Field of view | 50 |
+
+</details>
+
+## Requirements
+
+- **A Mac with Apple's Command Line Tools.** The builder opens Apple's installer if the tools are missing. You can also run `xcode-select --install` yourself. Once the installation finishes, run the builder again.
+- **Steam with Raft in your library.** Open Raft's library page once on the Mac so Steam downloads its metadata.
+- **The complete Windows game folder**, including `Raft.exe`, `UnityPlayer.dll` and `Raft_Data`. On the Windows PC, select Raft in Steam and choose **Manage → Browse local files**. Copy that entire folder to a drive accessible from the Mac. The builder verifies the files against checksums for the supported Steam build.
+- **FMOD for Unity 2.02.15.** Sign in to FMOD, choose **FMOD for Unity → Older → 2.02.15 (Unity Verified)** and download the Windows/Mac/Linux/Mobile/HTML5 package. Both builders find `fmodstudio20215.unitypackage` automatically if you put it in your Mac's Downloads folder. [FMOD downloads](https://www.fmod.com/download)
+
+The builder downloads the matching Unity Mac Mono support module and Mono assemblies, Steamworks.NET, PlayFab Party, LZ4 and the shader translation tools. It can reuse a matching local Unity installation. The `--editor` option also accepts Unity's official ARM64 editor package for this revision, from which it extracts the architecture-independent managed assemblies. [Unity 2021.3.45f2 archive](https://unity.com/releases/editor/whats-new/2021.3.45f2)
+
+## Graphical builder
+
+1. Download the disk image and open `mRaft-Builder-universal.dmg`. Drag **mRaft Builder.app** into **Applications**, then open it from there. [Download the graphical builder](https://github.com/TsiFroviK/mRaft/releases/latest/download/mRaft-Builder-universal.dmg)
+2. Select the Windows game folder that contains `Raft.exe`. The builder selects the architecture of the current Mac. Expand **Advanced options** (**Дополнительные параметры**) to choose another architecture or set the FMOD package path.
+3. Click **Build** (**Собрать**). The window shows live output from the same shell script used by the command-line builder. When the build finishes, open Raft in your Steam library and click **Play**.
+
+To compile the graphical builder from this repository, run `sh build-gui.sh` on macOS. It creates `dist/mRaft Builder.app` with a universal executable for Apple silicon and Intel. The app bundles the build script and its tools.
+
+The release uses an ad-hoc signature. If Gatekeeper asks you to approve the builder, you can approve that app in **System Settings → Privacy & Security**. [Apple's instructions](https://support.apple.com/en-us/102445)
+
+## Command-line builder
+
+From the root of this repository, run the following command on the Mac. Replace the example path with your copy of the Windows game folder.
 
 ```sh
 sh build.sh --source "/Volumes/Games/Raft"
 ```
 
-Для другой библиотеки Steam или другого процессора укажите параметры явно.
+You can select a target architecture, another Steam library and an FMOD package explicitly.
 
 ```sh
 sh build.sh --source "/Volumes/Games/Raft" \
@@ -33,43 +77,42 @@ sh build.sh --source "/Volumes/Games/Raft" \
   --fmod "$HOME/Downloads/fmodstudio20215.unitypackage"
 ```
 
-Параметр `--library` принимает каталог, содержащий `steamapps`. Для отдельной сборки используйте `--output "/существующая/папка/Raft.app"`. Список параметров выводит `sh build.sh --help`. Сборщик создаёт новый пакет во временном каталоге на том же томе, проверяет архитектуру и подпись и переносит пакет в конечную папку. Для нового запуска сборки укажите свободный путь или переместите ранее собранное приложение.
+Pass the folder that contains `steamapps` to `--library`. To build a standalone app, use `--output "/path/to/existing/folder/Raft.app"`. Run `sh build.sh --help` for the full list of options.
 
-При автоматической сборке можно указать `FMOD_UNITY_PACKAGE` или передать через `FMOD_DOWNLOAD_URL` временную ссылку на пакет, полученную после авторизации у FMOD. Для загрузки по ссылке проверяется SHA-256 исходного пакета. Временная среда и загруженные зависимости удаляются после сборки.
+The builder stages the new app on the destination volume, verifies its architecture and code signature, and moves the finished app into place. For a second build, choose a new destination or move the existing `Raft.app` first. The builder removes its temporary files and downloaded dependencies when it exits.
 
-## Установка в Steam
+For unattended builds, set `FMOD_UNITY_PACKAGE` to the path of your downloaded package. You can also set `FMOD_DOWNLOAD_URL` to a temporary package URL obtained after signing in to FMOD. The builder verifies the download against the original package's SHA-256 checksum.
 
-Путь по умолчанию — `steamapps/common/Raft/Raft.app`. Установка регистрирует игру под **AppID 648800**. Сборщик штатно перезапускает открытый Steam для обновления манифеста установки, списка игр выбранной библиотеки и локальной записи запуска для macOS. Перед сборкой завершите другие игры, открытые через Steam.
+## Steam integration
 
-Если клиент обновил свой кэш, регистрацию можно повторить для уже собранного приложения.
+By default, the builder installs `steamapps/common/Raft/Raft.app` and registers it under Raft's original **Steam AppID 648800**. If Steam is running, the builder restarts it to update the installation manifest, the library's list of games and the local macOS launch entry. Close any other running Steam games before building.
+
+If a Steam cache update removes the launch entry, you can register the existing app again. Substitute your Steam library path if you installed Raft elsewhere.
 
 ```sh
 python3 tools/steam/library.py register \
   --steam-library "$HOME/Library/Application Support/Steam" --restart-steam
 ```
 
-Команда `unregister` с теми же параметрами снимает локальную регистрацию. Библиотека издателя и наличие лицензии проверяются Steam. Метод обновления локального кэша адаптирован из проекта MaciPEAK. [MaciPEAK](https://github.com/TsiFroviK/MaciPEAK)
+Use `unregister` with the same arguments to remove the local registration. Steam handles access to Raft through the license on your account. The local cache update is adapted from MaciPEAK. [MaciPEAK](https://github.com/TsiFroviK/MaciPEAK)
 
-## Как получается порт
+## How the port is built
 
-Скрипт извлекает официальный плеер выбранной архитектуры, переносит игровые объекты и потоковые ресурсы, настраивает Metal, заменяет системные сборки Mono версией для macOS и корректирует построение путей сохранений. Значок `Raft.icns` создаётся из группового значка в предоставленном пользователем `Raft.exe`.
+The script extracts Unity's official macOS player for the selected architecture, copies the game objects and streamed assets, selects Metal, installs the macOS Mono system assemblies and adapts the game's save paths. It generates `Raft.icns` from the icon embedded in the supplied `Raft.exe`.
 
-Графическая стадия читает объекты Shader и ComputeShader, переводит DXBC через SPIR-V в Metal Shading Language и формирует программы и таблицы привязок Unity. Сборки Steamworks.NET и нативные модули Steam, PlayFab и FMOD подготавливаются для macOS. Лицензионные уведомления заимствованного кода находятся в соответствующих каталогах `tools`. [Risk2Mac](https://github.com/TsiFroviK/Risk2Mac)
+The graphics stage reads Unity's `Shader` and `ComputeShader` objects, translates DirectX bytecode (DXBC) through SPIR-V into Metal Shading Language, and reconstructs Unity's GPU programs and resource bindings. The builder also prepares the Steamworks.NET assemblies and native Steam, PlayFab and FMOD libraries for macOS. Third-party license notices accompany the relevant tools under `tools/`. [Risk2Mac](https://github.com/TsiFroviK/Risk2Mac)
 
-## Проверка на MacBook Air M1
+## Verification on the MacBook Air M1
 
-Кнопка «Играть» в оригинальной карточке Raft запустила локальное приложение. Shift+Tab открыл и закрыл оверлей Steam. Игра создала мир и после перезапуска загрузила его через экран выбора сохранения. FMOD инициализировал CoreAudio и пять звуковых банков.
+- **Steam, saves and audio.** Clicking **Play** on Raft's original Steam library page launched the local app. Shift+Tab opened and closed the Steam overlay. The game created a world, then loaded it from the save selection screen after a restart. FMOD initialized CoreAudio and loaded five sound banks.
+- **Intel build.** The x86_64 app ran under Rosetta on the same M1, rendered the main menu and opened the saved world through **Load World**. Intel and AMD graphics drivers still need testing on a physical Intel Mac.
+- **Ocean rendering.** The Windows and M1 versions loaded the same save for a comparison of the waves above the surface and the underside of the raft. When the player entered the water, both versions switched to swimming and enabled underwater post-processing.
+- **Shaders.** The converter processed 8,672 distinct DirectX programs. The M1 compiled 8,356 distinct Metal programs in the initial pass and all 371 revised terrain programs. The GPU also created 42 compute pipelines.
+- **All 38 landmarks.** One 640 × 400 view per location was rendered from a matching camera on a Radeon RX 6900 XT under Direct3D 11 and an M1 under Metal. Both runs waited for the landmarks to load and daylight to stabilize, then used the same static reflection map. The mean absolute RGB difference was **0.47 out of 255** over the full frame and **1.04 out of 255** on geometry visible in both images. Median silhouette intersection over union was **99.99%**. The lowest value was 98.81% on a moving raft. Varuna Point had the largest mean difference on visible geometry at 3.13 out of 255. Coverage was one viewpoint per landmark. Individual interiors, other weather conditions and a full campaign playthrough still need validation.
+- **Dynamic reflections.** The M1 generated 8 × 8 and 16 × 16 dynamic reflection maps. The hidden, silent Windows run used a static map even with dynamic reflections selected. A comparison of dynamic reflections against a normal Windows game window is still pending.
 
-Отдельная сборка x86_64 запущена на том же M1 через Rosetta. Она отрисовала главное меню и загрузила сохранённый мир через «Загрузить мир». Для проверки драйвера Intel или AMD требуется физический Intel Mac.
+### Metal HUD and frame presentation
 
-В одном сохранении на Windows и M1 сверены волны над поверхностью и вид снизу на плот. При погружении персонажа обе версии перешли в режим плавания и включили подводную постобработку.
+In an earlier native launch test, Apple's Metal Performance HUD measured **66.00 FPS in the main menu** and **63.92 and 68.98 FPS on the raft** in two measurements. The game launched from Steam in a 1280 × 800 window with VSync off and an in-game frame rate limit of 144 FPS.
 
-Конвертер обработал 8 672 различные программы DirectX. На M1 проверена компиляция 8 356 различных программ Metal первого прохода и всех 371 изменённых программ рельефа. Также на GPU созданы 42 вычислительных конвейера.
-
-Контрольные обзоры всех 38 локаций сняты одной камерой в 640 × 400 на Radeon RX 6900 XT с Direct3D 11 и на M1 с Metal. На обеих машинах дождались загрузки локаций и стабилизации дневного освещения и использовали одинаковую статическую карту отражений. Средняя абсолютная разница RGB составила 0,47 из 255 на полном кадре и 1,04 из 255 внутри общей видимой геометрии. Медиана отношения площади пересечения силуэтов к площади их объединения — 99,99 %, минимум — 98,81 % у движущегося плота. Наибольшее среднее расхождение внутри геометрии, 3,13 из 255, наблюдалось у Varuna Point. Проверка охватывает один обзор каждой локации. Отдельные интерьеры, все варианты погоды и прохождение кампании требуют самостоятельной проверки.
-
-На M1 игра создавала динамические карты отражений 8 × 8 и 16 × 16. Скрытый беззвучный Windows-прогон использовал статическую карту даже при выборе динамических отражений. Визуальный паритет динамических отражений с обычным Windows-окном остаётся непроверенным.
-
-На M1 при запуске из Steam **Apple Metal HUD показал 66,00 FPS в меню, а в двух замерах на плоту — 63,92 и 68,98 FPS**. В игре выбраны оконный режим, 1280 × 800, VSync выключен, «Лимит кадров в секунду → FPS 144». Частота зависит от разрешения, сцены и качества графики.
-
-В отдельном сравнении при лимите 240 изменялся только способ вывода кадра Unity. Средние значения по интервалам HUD выросли с 59,63 до 75,94 FPS в меню и с 57,56 до 64,53 FPS в одном сохранённом мире. Лаунчер задаёт `UNITY_DISPLAYLINK_BLIT=0`. Для воспроизведения стандартного режима Unity передайте `UNITY_DISPLAYLINK_BLIT=1` в окружении процесса.
+A separate test at a 240 FPS cap compared Unity's two presentation modes using the same save and graphics settings. Changing `UNITY_DISPLAYLINK_BLIT` from `1` to `0` raised the HUD averages from 59.63 to 75.94 FPS in the menu and from 57.56 to 64.53 FPS in the saved world. The mRaft launcher sets `UNITY_DISPLAYLINK_BLIT=0` by default. Set `UNITY_DISPLAYLINK_BLIT=1` in the launch environment to test Unity's standard mode.
