@@ -43,6 +43,10 @@ mRaft собирает нативное приложение Raft для Apple s
 
 </details>
 
+![mRaft 2560 x 1600 Macbook Air 2020 (M1, 8GB).](assets/mraft-performance-m1.png)
+
+*mRaft 2560 x 1600 Macbook Air 2020 (M1, 8GB).*
+
 ## Что потребуется
 
 - Mac с инструментами командной строки Apple. При первом запуске сборщик предложит системную установку, если инструменты отсутствуют. Их также можно установить командой `xcode-select --install`.

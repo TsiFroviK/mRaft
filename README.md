@@ -43,6 +43,10 @@ The resolutions are transcribed from the test notes. The two 1050-line readings 
 
 </details>
 
+![mRaft 2560 x 1600 Macbook Air 2020 (M1, 8GB).](assets/mraft-performance-m1.png)
+
+*mRaft 2560 x 1600 Macbook Air 2020 (M1, 8GB).*
+
 ## Requirements
 
 - **A Mac with Apple's Command Line Tools.** The builder opens Apple's installer if the tools are missing. You can also run `xcode-select --install` yourself. Once the installation finishes, run the builder again.
